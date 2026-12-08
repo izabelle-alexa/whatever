@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111318">
+<title>LIVE Earnings Tracker</title>
+<style>
+  :root {
+    --bg: #111318; --card: #1b1e25; --line: #2a2e38; --text: #eef0f4; --muted: #9aa1b1;
+    --earn: #25d0a6; --cash: #ff4f7b; --accent: #4f8cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.4; }
+  main { max-width: 860px; margin: 0 auto; padding: 16px 16px 64px; }
+  h1 { font-size: 1.3rem; margin: 8px 0 16px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .stat .label { font-size: .8rem; color: var(--muted); }
+  .stat .value { font-size: 1.45rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .sub { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .earn { color: var(--earn); } .cash { color: var(--cash); }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); }
+  input, select, button { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+                          background: #0d0f13; color: var(--text); }
+  button { cursor: pointer; background: var(--accent); border: none; font-weight: 600; color: #fff; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  button.small { padding: 4px 10px; font-size: .8rem; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+  td.num, th.num { text-align: right; }
+  .chart { display: flex; justify-content: center; align-items: flex-end; gap: 4px; height: 140px; padding-top: 8px; }
+  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; max-width: 48px; }
+  .bar .fill { width: 100%; background: var(--earn); border-radius: 4px 4px 0 0; min-height: 1px; }
+  .bar .x { font-size: .62rem; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 8px 0; }
+  .pill { font-size: .7rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .pill.earn { background: rgba(37,208,166,.15); } .pill.cash { background: rgba(255,79,123,.15); }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎥 LIVE Earnings Tracker</h1>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Today</div><div class="value earn" id="sToday">$0</div><div class="sub" id="sTodayD"></div></div>
+    <div class="stat"><div class="label">This week</div><div class="value earn" id="sWeek">$0</div><div class="sub" id="sWeekD"></div></div>
+    <div class="stat"><div class="label">This month</div><div class="value earn" id="sMonth">$0</div></div>
+    <div class="stat"><div class="label">Total earned</div><div class="value" id="sTotal">$0</div></div>
+    <div class="stat"><div class="label">Still on TikTok</div><div class="value" id="sUncashed">$0</div><div class="sub">earned − cashed out</div></div>
+    <div class="stat"><div class="label">My money pool</div><div class="value cash" id="sPool">$0</div><div class="sub" id="sPoolSub"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Add entry</h2>
+    <form id="entryForm">
+      <label>Type
+        <select id="fType">
+          <option value="earn">LIVE earnings</option>
+          <option value="cash">Cash out → pool</option>
+        </select>
+      </label>
+      <label>Date <input type="date" id="fDate" required></label>
+      <label>Amount ($) <input type="number" id="fAmount" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+      <label id="diamondWrap">Diamonds (optional) <input type="number" id="fDiamonds" step="1" min="0" inputmode="numeric" placeholder="auto-converts"></label>
+      <label>Note <input type="text" id="fNote" placeholder="optional"></label>
+      <button type="submit">Add</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <button data-view="daily" class="active">Per day</button>
+      <button data-view="weekly">Per week</button>
+      <button data-view="cashouts">Cash outs</button>
+      <button data-view="all">All entries</button>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div id="tableWrap" style="margin-top:12px; overflow-x:auto"></div>
+  </div>
+
+  <div class="card">
+    <h2>Settings &amp; backup</h2>
+    <form id="settingsForm">
+      <label>$ per diamond <input type="number" id="sRate" step="0.0001" min="0"></label>
+      <label>Pool starting balance ($) <input type="number" id="sStart" step="0.01"></label>
+      <label>Week starts on
+        <select id="sWeekStart"><option value="1">Monday</option><option value="0">Sunday</option></select>
+      </label>
+      <button type="submit">Save settings</button>
+    </form>
+    <div class="row-actions" style="margin-top:12px">
+      <button class="ghost" id="exportBtn">Export backup</button>
+      <button class="ghost" id="importBtn">Import backup</button>
+      <button class="ghost" id="csvBtn">Export CSV</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+    <p class="empty">Your data is saved only in this browser on this device. Export a backup now and then so you don't lose it.</p>
+  </div>
+</main>
+
+<script>
+const KEY = 'liveEarningsTracker.v1';
+const state = load();
+let view = 'daily';
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.entries)) return { settings: { rate: 0.005, poolStart: 0, weekStart: 1, ...d.settings }, entries: d.entries };
+  } catch {}
+  return { settings: { rate: 0.005, poolStart: 0, weekStart: 1 }, entries: [] };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+const $ = id => document.getElementById(id);
+const money = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+// Dates are handled as local "YYYY-MM-DD" strings.
+function iso(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function parse(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function weekStartOf(s) {
+  const d = parse(s); const ws = Number(state.settings.weekStart);
+  return iso(addDays(d, -((d.getDay() - ws + 7) % 7)));
+}
+function fmtDay(s, opts = { weekday: 'short', month: 'short', day: 'numeric' }) { return parse(s).toLocaleDateString(undefined, opts); }
+
+function sum(list) { return list.reduce((a, e) => a + Number(e.amount || 0), 0); }
+function earnings() { return state.entries.filter(e => e.type === 'earn'); }
+function cashouts() { return state.entries.filter(e => e.type === 'cash'); }
+
+function byDay() {
+  const m = new Map();
+  for (const e of earnings()) {
+    const r = m.get(e.date) || { amount: 0, diamonds: 0, count: 0 };
+    r.amount += Number(e.amount); r.diamonds += Number(e.diamonds || 0); r.count++;
+    m.set(e.date, r);
+  }
+  return m;
+}
+function byWeek() {
+  const m = new Map();
+  for (const e of earnings()) {
+    const k = weekStartOf(e.date);
+    const r = m.get(k) || { amount: 0, diamonds: 0, days: new Set() };
+    r.amount += Number(e.amount); r.diamonds += Number(e.diamonds || 0); r.days.add(e.date);
+    m.set(k, r);
+  }
+  return m;
+}
+
+function renderStats() {
+  const today = iso(new Date()), wk = weekStartOf(today), mo = today.slice(0, 7);
+  const days = byDay(), weeks = byWeek();
+  const t = days.get(today), w = weeks.get(wk);
+  $('sToday').textContent = money(t ? t.amount : 0);
+  $('sTodayD').textContent = t && t.diamonds ? t.diamonds.toLocaleString() + ' 💎' : '';
+  $('sWeek').textContent = money(w ? w.amount : 0);
+  $('sWeekD').textContent = 'since ' + fmtDay(wk, { month: 'short', day: 'numeric' });
+  $('sMonth').textContent = money(sum(earnings().filter(e => e.date.startsWith(mo))));
+  const earned = sum(earnings()), cashed = sum(cashouts());
+  $('sTotal').textContent = money(earned);
+  $('sUncashed').textContent = money(earned - cashed);
+  $('sPool').textContent = money(Number(state.settings.poolStart || 0) + cashed);
+  $('sPoolSub').textContent = money(cashed) + ' cashed out' + (Number(state.settings.poolStart) ? ' + ' + money(Number(state.settings.poolStart)) + ' start' : '');
+}
+
+function renderChart(points) {
+  const max = Math.max(1, ...points.map(p => p.v));
+  $('chart').innerHTML = points.map(p =>
+    `<div class="bar" title="${esc(p.title)}: ${money(p.v)}"><div class="fill" style="height:${(p.v / max) * 100}%; ${p.color ? 'background:' + p.color : ''}"></div><div class="x">${esc(p.label)}</div></div>`
+  ).join('');
+}
+
+function delBtn(id) { return `<button class="ghost small" data-del="${id}">✕</button>`; }
+
+function renderTable() {
+  const wrap = $('tableWrap');
+  const today = new Date();
+  if (view === 'daily') {
+    const days = byDay(), pts = [];
+    for (let i = 13; i >= 0; i--) {
+      const k = iso(addDays(today, -i));
+      pts.push({ v: days.get(k)?.amount || 0, label: parse(k).getDate(), title: fmtDay(k) });
+    }
+    renderChart(pts);
+    const rows = [...days.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+    wrap.innerHTML = rows.length ? `<table><tr><th>Day</th><th class="num">Diamonds</th><th class="num">Earned</th></tr>${
+      rows.map(([k, r]) => `<tr><td>${fmtDay(k, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${r.count > 1 ? ` <span class="pill earn">${r.count} lives</span>` : ''}</td><td class="num">${r.diamonds ? r.diamonds.toLocaleString() : '—'}</td><td class="num earn">${money(r.amount)}</td></tr>`).join('')
+    }</table>` : '<p class="empty">No earnings logged yet. Add your first LIVE above.</p>';
+  } else if (view === 'weekly') {
+    const weeks = byWeek(), pts = [], cur = parse(weekStartOf(iso(today)));
+    for (let i = 11; i >= 0; i--) {
+      const k = iso(addDays(cur, -7 * i));
+      pts.push({ v: weeks.get(k)?.amount || 0, label: fmtDay(k, { month: 'numeric', day: 'numeric' }), title: 'Week of ' + fmtDay(k) });
+    }
+    renderChart(pts);
+    const rows = [...weeks.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+    wrap.innerHTML = rows.length ? `<table><tr><th>Week</th><th class="num">Days live</th><th class="num">Avg / day</th><th class="num">Earned</th></tr>${
+      rows.map(([k, r]) => `<tr><td>${fmtDay(k, { month: 'short', day: 'numeric' })} – ${fmtDay(iso(addDays(parse(k), 6)), { month: 'short', day: 'numeric', year: 'numeric' })}</td><td class="num">${r.days.size}</td><td class="num">${money(r.amount / r.days.size)}</td><td class="num earn">${money(r.amount)}</td></tr>`).join('')
+    }</table>` : '<p class="empty">No earnings logged yet.</p>';
+  } else if (view === 'cashouts') {
+    const list = cashouts().sort((a, b) => b.date.localeCompare(a.date));
+    let running = Number(state.settings.poolStart || 0);
+    const asc = [...list].reverse().map(e => ({ ...e, pool: (running += Number(e.amount)) }));
+    renderChart(asc.slice(-14).map(e => ({ v: e.pool, label: fmtDay(e.date, { month: 'numeric', day: 'numeric' }), title: 'Pool after ' + fmtDay(e.date), color: 'var(--cash)' })));
+    wrap.innerHTML = list.length ? `<table><tr><th>Date</th><th>Note</th><th class="num">Cashed out</th><th class="num">Pool after</th><th></th></tr>${
+      asc.reverse().map(e => `<tr><td>${fmtDay(e.date, { month: 'short', day: 'numeric', year: 'numeric' })}</td><td>${esc(e.note)}</td><td class="num cash">${money(Number(e.amount))}</td><td class="num">${money(e.pool)}</td><td>${delBtn(e.id)}</td></tr>`).join('')
+    }</table>` : '<p class="empty">No cash outs yet. Choose "Cash out → pool" above when you withdraw.</p>';
+  } else {
+    $('chart').innerHTML = '';
+    const list = [...state.entries].sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
+    wrap.innerHTML = list.length ? `<table><tr><th>Date</th><th>Type</th><th>Note</th><th class="num">Diamonds</th><th class="num">Amount</th><th></th></tr>${
+      list.map(e => `<tr><td>${fmtDay(e.date, { month: 'short', day: 'numeric', year: 'numeric' })}</td><td><span class="pill ${e.type}">${e.type === 'earn' ? 'LIVE' : 'Cash out'}</span></td><td>${esc(e.note)}</td><td class="num">${e.diamonds ? Number(e.diamonds).toLocaleString() : '—'}</td><td class="num ${e.type}">${money(Number(e.amount))}</td><td>${delBtn(e.id)}</td></tr>`).join('')
+    }</table>` : '<p class="empty">Nothing here yet.</p>';
+  }
+}
+
+function render() { renderStats(); renderTable(); }
+
+// ---- Form ----
+$('fDate').value = iso(new Date());
+$('fType').addEventListener('change', () => { $('diamondWrap').style.display = $('fType').value === 'earn' ? '' : 'none'; });
+$('fDiamonds').addEventListener('input', () => {
+  const d = Number($('fDiamonds').value);
+  if (d > 0) $('fAmount').value = (d * Number(state.settings.rate)).toFixed(2);
+});
+$('entryForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const type = $('fType').value;
+  const diamonds = type === 'earn' ? Number($('fDiamonds').value) || 0 : 0;
+  let amount = Number($('fAmount').value);
+  if (!amount && diamonds) amount = diamonds * Number(state.settings.rate);
+  if (!(amount > 0)) { alert('Enter an amount (or diamonds).'); return; }
+  state.entries.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+    type, date: $('fDate').value, amount: Math.round(amount * 100) / 100, diamonds, note: $('fNote').value.trim(), created: Date.now() });
+  save();
+  $('fAmount').value = ''; $('fDiamonds').value = ''; $('fNote').value = '';
+  render();
+});
+
+// ---- Tabs & delete ----
+$('tabs').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-view]'); if (!b) return;
+  view = b.dataset.view;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  renderTable();
+});
+$('tableWrap').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-del]'); if (!b) return;
+  if (!confirm('Delete this entry?')) return;
+  state.entries = state.entries.filter(e => e.id !== b.dataset.del);
+  save(); render();
+});
+
+// ---- Settings ----
+$('sRate').value = state.settings.rate;
+$('sStart').value = state.settings.poolStart;
+$('sWeekStart').value = state.settings.weekStart;
+$('settingsForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  state.settings.rate = Number($('sRate').value) || 0;
+  state.settings.poolStart = Number($('sStart').value) || 0;
+  state.settings.weekStart = Number($('sWeekStart').value);
+  save(); render();
+});
+
+// ---- Backup ----
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('exportBtn').onclick = () => download(`live-earnings-${iso(new Date())}.json`, JSON.stringify(state, null, 2), 'application/json');
+$('csvBtn').onclick = () => {
+  const lines = [['date', 'type', 'amount', 'diamonds', 'note'].join(',')].concat(
+    [...state.entries].sort((a, b) => a.date.localeCompare(b.date))
+      .map(e => [e.date, e.type === 'earn' ? 'earning' : 'cashout', e.amount, e.diamonds || '', '"' + String(e.note || '').replace(/"/g, '""') + '"'].join(',')));
+  download(`live-earnings-${iso(new Date())}.csv`, lines.join('\n'), 'text/csv');
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  const f = $('importFile').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.entries)) throw new Error('bad file');
+    if (!confirm(`Replace current data with ${d.entries.length} entries from this backup?`)) return;
+    state.entries = d.entries; state.settings = { ...state.settings, ...d.settings };
+    save(); location.reload();
+  } catch { alert('That file is not a valid backup.'); }
+};
+
+render();
+</script>
+</body>
+</html>
